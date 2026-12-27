@@ -224,6 +224,7 @@ function renderDetail() {
     list.append(p);
   }
 }
+
 function newList() {
   let name = prompt("Qual será o nome da lista?", "Compras da semana");
   if (!name || !name.trim()) return;
@@ -338,6 +339,8 @@ $("navHistory").onclick = () =>
   toast("Seu histórico aparece nas listas salvas.");
 
 $("googleLogin").onclick = async () => {
+  toast("O botão foi acionado!");
+
   try {
     await signInWithPopup(auth, provider);
   } catch (error) {
@@ -426,4 +429,3 @@ if (!data.lists.length) {
 }
 
 showHome();
-
