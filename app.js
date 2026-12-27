@@ -7,6 +7,7 @@ import {
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
 import {
   getFirestore,
   doc,
@@ -29,9 +30,11 @@ const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
 const provider = new GoogleAuthProvider();
 
-const KEY = "compra-certa-data-v1";
+const VERSION = 2;
+const GUEST_KEY = "compra-certa-guest-v2";
+const USER_KEY = "compra-certa-user-v2-";
 
-let data = load();
+let data = { lists: [] };
 let current = null;
 let filter = "Todos";
 let signedUser = null;
@@ -40,34 +43,51 @@ let saveQueue = Promise.resolve();
 
 const $ = id => document.getElementById(id);
 
-function load() {
+function storageKey(uid = null) {
+  return uid ? USER_KEY + uid : GUEST_KEY;
+}
+
+function load(uid = null) {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || { lists: [] };
+    const saved = JSON.parse(localStorage.getItem(storageKey(uid)));
+    return saved && Array.isArray(saved.lists)
+      ? saved
+      : { lists: [] };
   } catch {
     return { lists: [] };
   }
 }
 
 function save() {
-  localStorage.setItem(KEY, JSON.stringify(data));
+  const uid = signedUser ? signedUser.uid : null;
+  const snapshot = JSON.parse(JSON.stringify(data));
 
-  if (signedUser && cloudReady) {
-    const snapshot = JSON.parse(JSON.stringify(data.lists));
+  localStorage.setItem(
+    storageKey(uid),
+    JSON.stringify(snapshot)
+  );
 
-    saveQueue = saveQueue
-      .then(() => setDoc(
-        doc(db, "usuarios", signedUser.uid),
+  if (uid && cloudReady) {
+    saveQueue = saveQueue.then(async () => {
+      await setDoc(
+        doc(db, "usuarios", uid),
         {
-          lists: snapshot,
+          dataVersion: VERSION,
+          lists: snapshot.lists,
           updatedAt: serverTimestamp()
         },
         { merge: true }
-      ))
-      .then(() => setSync("Sincronizado com sua conta Google."))
-      .catch(error => {
-        console.error(error);
+      );
+
+      if (signedUser && signedUser.uid === uid) {
+        setSync("Sincronizado com sua conta Google.");
+      }
+    }).catch(error => {
+      console.error(error);
+      if (signedUser && signedUser.uid === uid) {
         setSync("Erro ao sincronizar. Verifique sua internet.");
-      });
+      }
+    });
   }
 }
 
@@ -85,7 +105,10 @@ function money(n) {
 function toast(message) {
   $("toast").textContent = message;
   $("toast").classList.add("show");
-  setTimeout(() => $("toast").classList.remove("show"), 2100);
+
+  setTimeout(() => {
+    $("toast").classList.remove("show");
+  }, 2100);
 }
 
 function setSync(message) {
@@ -107,9 +130,11 @@ function showHome() {
 function showDetail(list) {
   current = list.id;
   filter = "Todos";
+
   $("homeView").classList.add("hidden");
   $("detailView").classList.remove("hidden");
   $("navHome").classList.remove("active");
+
   renderDetail();
 }
 
@@ -117,11 +142,17 @@ function renderLists() {
   const el = $("lists");
   el.innerHTML = "";
 
-  $("emptyLists").classList.toggle("hidden", data.lists.length > 0);
+  $("emptyLists").classList.toggle(
+    "hidden",
+    data.lists.length > 0
+  );
 
   data.lists.forEach(l => {
     let done = l.items.filter(x => x.done).length;
-    let total = l.items.reduce((s, x) => s + x.qty * x.price, 0);
+    let total = l.items.reduce(
+      (s, x) => s + x.qty * x.price,
+      0
+    );
 
     let card = document.createElement("button");
     card.className = "list-card";
@@ -138,35 +169,54 @@ function renderLists() {
 
     card.querySelector("strong").textContent = l.name;
     card.onclick = () => showDetail(l);
+
     el.append(card);
   });
 }
 
 function renderDetail() {
   let l = activeList();
+
   if (!l) return showHome();
 
   $("listTitle").textContent = l.name;
 
   let done = l.items.filter(x => x.done).length;
-  let total = l.items.reduce((s, x) => s + x.qty * x.price, 0);
+  let total = l.items.reduce(
+    (s, x) => s + x.qty * x.price,
+    0
+  );
 
-  $("progressText").textContent = `${done}/${l.items.length} itens`;
+  $("progressText").textContent =
+    `${done}/${l.items.length} itens`;
+
   $("progressBar").style.width =
-    (l.items.length ? done / l.items.length * 100 : 0) + "%";
+    (l.items.length
+      ? done / l.items.length * 100
+      : 0) + "%";
+
   $("totalValue").textContent = money(total);
 
-  const cats = ["Todos", ...new Set(l.items.map(x => x.category))];
+  const cats = [
+    "Todos",
+    ...new Set(l.items.map(x => x.category))
+  ];
+
   $("filters").innerHTML = "";
 
   cats.forEach(c => {
     let b = document.createElement("button");
-    b.className = "filter" + (filter === c ? " active" : "");
+
+    b.className =
+      "filter" + (filter === c ? " active" : "");
+
     b.textContent = c;
+
     b.onclick = () => {
       filter = c;
       renderDetail();
     };
+
     $("filters").append(b);
   });
 
@@ -177,12 +227,15 @@ function renderDetail() {
     .filter(p => filter === "Todos" || p.category === filter)
     .forEach(p => {
       let row = document.createElement("div");
-      row.className = "product" + (p.done ? " done" : "");
+
+      row.className =
+        "product" + (p.done ? " done" : "");
 
       let cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = p.done;
       cb.setAttribute("aria-label", "Marcar " + p.name);
+
       cb.onchange = () => {
         p.done = cb.checked;
         save();
@@ -196,17 +249,21 @@ function renderDetail() {
       title.textContent = p.name;
 
       let sub = document.createElement("small");
-      sub.textContent = `${p.qty} ${p.unit} · ${p.category}`;
+      sub.textContent =
+        `${p.qty} ${p.unit} · ${p.category}`;
+
       info.append(title, sub);
 
       let price = document.createElement("span");
       price.className = "product-price";
-      price.textContent = p.price ? money(p.qty * p.price) : "";
+      price.textContent =
+        p.price ? money(p.qty * p.price) : "";
 
       let del = document.createElement("button");
       del.className = "remove";
       del.textContent = "×";
       del.setAttribute("aria-label", "Excluir " + p.name);
+
       del.onclick = () => {
         l.items = l.items.filter(x => x.id !== p.id);
         save();
@@ -226,7 +283,11 @@ function renderDetail() {
 }
 
 function newList() {
-  let name = prompt("Qual será o nome da lista?", "Compras da semana");
+  let name = prompt(
+    "Qual será o nome da lista?",
+    "Compras da semana"
+  );
+
   if (!name || !name.trim()) return;
 
   let l = {
@@ -236,6 +297,7 @@ function newList() {
   };
 
   data.lists.unshift(l);
+
   save();
   showDetail(l);
 }
@@ -269,14 +331,18 @@ $("productForm").onsubmit = e => {
   });
 
   save();
+
   $("productForm").reset();
   $("productQty").value = 1;
+
   renderDetail();
   toast("Produto adicionado!");
 };
 
 $("renameList").onclick = () => {
   let l = activeList();
+  if (!l) return;
+
   let n = prompt("Novo nome da lista:", l.name);
 
   if (n && n.trim()) {
@@ -288,6 +354,7 @@ $("renameList").onclick = () => {
 
 $("deleteList").onclick = () => {
   let l = activeList();
+  if (!l) return;
 
   if (confirm(`Excluir a lista "${l.name}"?`)) {
     data.lists = data.lists.filter(x => x.id !== l.id);
@@ -297,7 +364,11 @@ $("deleteList").onclick = () => {
 };
 
 $("clearChecks").onclick = () => {
-  activeList().items.forEach(p => p.done = false);
+  let l = activeList();
+  if (!l) return;
+
+  l.items.forEach(p => p.done = false);
+
   save();
   renderDetail();
   toast("Marcações reiniciadas");
@@ -305,15 +376,20 @@ $("clearChecks").onclick = () => {
 
 $("shareList").onclick = async () => {
   let l = activeList();
+  if (!l) return;
 
-  let text = l.name + "\n\n" +
+  let text =
+    l.name + "\n\n" +
     l.items.map(p =>
       `${p.done ? "[x]" : "[ ]"} ${p.name} — ${p.qty} ${p.unit}`
     ).join("\n");
 
   if (navigator.share) {
     try {
-      await navigator.share({ title: "Compra Certa", text });
+      await navigator.share({
+        title: "Compra Certa",
+        text
+      });
     } catch {}
   } else {
     await navigator.clipboard.writeText(text);
@@ -335,11 +411,12 @@ $("shareApp").onclick = async () => {
   }
 };
 
-$("navHistory").onclick = () =>
+$("navHistory").onclick = () => {
   toast("Seu histórico aparece nas listas salvas.");
+};
 
 $("googleLogin").onclick = async () => {
-  toast("O botão foi acionado!");
+  toast("Conectando com Google...");
 
   try {
     await signInWithPopup(auth, provider);
@@ -359,54 +436,83 @@ $("logout").onclick = async () => {
 };
 
 onAuthStateChanged(auth, async user => {
-  signedUser = user;
   cloudReady = false;
+  current = null;
+  signedUser = user;
 
   $("googleLogin").classList.toggle("hidden", !!user);
   $("logout").classList.toggle("hidden", !user);
 
-  $("accountMessage").textContent = user
-    ? "Conectado: " + (user.displayName || user.email)
-    : "Entre com Google para salvar suas listas na nuvem.";
+  $("homeView").classList.remove("hidden");
+  $("detailView").classList.add("hidden");
 
   if (!user) {
-    setSync("Suas listas continuam salvas neste aparelho.");
+    data = load(null);
+
+    $("accountMessage").textContent =
+      "Entre com Google para salvar suas listas na nuvem.";
+
+    setSync("Suas listas de visitante ficam salvas neste aparelho.");
+
+    renderLists();
     return;
   }
 
-  setSync("Carregando suas listas da nuvem...");
+  $("accountMessage").textContent =
+    "Conectado: " + (user.displayName || user.email);
+
+  setSync("Carregando listas da sua conta...");
+
+  // Cada usuário possui seu próprio documento e armazenamento local.
+  // Dados antigos de teste serão reiniciados uma única vez.
 
   try {
     const ref = doc(db, "usuarios", user.uid);
     const snap = await getDoc(ref);
 
-    if (snap.exists() && Array.isArray(snap.data().lists)) {
-      localStorage.setItem(
-        KEY + "-backup-" + user.uid,
-        JSON.stringify(data)
-      );
+    if (signedUser?.uid !== user.uid) return;
 
+    if (
+      snap.exists() &&
+      snap.data().dataVersion === VERSION &&
+      Array.isArray(snap.data().lists)
+    ) {
       data = { lists: snap.data().lists };
-      localStorage.setItem(KEY, JSON.stringify(data));
-
-      setSync("Listas da sua conta carregadas.");
     } else {
+      data = { lists: [] };
+
       await setDoc(ref, {
-        lists: data.lists,
+        dataVersion: VERSION,
+        lists: [],
         updatedAt: serverTimestamp()
       }, { merge: true });
-
-      setSync("Suas listas deste aparelho foram salvas na nuvem.");
     }
 
-    cloudReady = true;
-    renderLists();
+    if (signedUser?.uid !== user.uid) return;
 
-    if (current) showHome();
+    localStorage.setItem(
+      storageKey(user.uid),
+      JSON.stringify(data)
+    );
+
+    cloudReady = true;
+
+    setSync("Conta sincronizada. Suas listas estão protegidas nesta conta.");
+
+    renderLists();
 
   } catch (error) {
     console.error(error);
-    setSync("Falha ao carregar a nuvem. Suas listas locais foram mantidas.");
+
+    if (signedUser?.uid !== user.uid) return;
+
+    data = load(user.uid);
+
+    setSync(
+      "Não foi possível carregar a nuvem. Verifique sua internet."
+    );
+
+    renderLists();
   }
 });
 
@@ -418,14 +524,5 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-if (!data.lists.length) {
-  data.lists = [{
-    id: id(),
-    name: "Minha primeira lista",
-    items: []
-  }];
-
-  localStorage.setItem(KEY, JSON.stringify(data));
-}
-
-showHome();
+data = load(null);
+renderLists();
