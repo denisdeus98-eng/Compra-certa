@@ -1,36 +1,151 @@
+
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0B5D3B"><meta name="description" content="Organize suas compras com o Compra Certa.">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0B5D3B">
+<meta name="description" content="Organize suas compras com o Compra Certa.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Compra Certa</title><link rel="stylesheet" href="styles.css">
+<title>Compra Certa</title>
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="top"><div class="brand"><div class="logo">✓</div><div><strong>Compra Certa</strong><small>Sua compra, no controle.</small></div></div><button id="shareApp" class="icon-btn" aria-label="Compartilhar aplicativo">↗</button></header>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">✓</div>
+    <div>
+      <strong>Compra Certa</strong>
+      <small>Sua compra, no controle.</small>
+    </div>
+  </div>
+
+  <div class="account-actions">
+    <button id="googleLogin" class="account-btn">Entrar com Google</button>
+    <button id="logout" class="account-btn hidden">Sair</button>
+  </div>
+
+  <button id="shareApp" class="icon-btn" aria-label="Compartilhar aplicativo">↗</button>
+</header>
+
 <main>
-<section id="homeView">
-  <div class="heading"><div><p class="eyebrow">BEM-VINDO</p><h1>Minhas listas</h1></div><button id="newList" class="primary">＋ Nova lista</button></div>
-  <div id="lists" class="list-grid"></div>
-  <div class="empty hidden" id="emptyLists"><div class="empty-icon">🛒</div><h2>Suas compras começam aqui</h2><p>Crie sua primeira lista e organize tudo o que precisa.</p><button class="primary" id="emptyNew">Criar minha lista</button></div>
+
+<section id="accountStatus" class="account-status">
+  <span id="accountMessage">Entre com Google para salvar suas listas na nuvem.</span>
+  <small id="syncMessage">Suas listas atuais continuam salvas neste aparelho.</small>
 </section>
+
+<section id="homeView">
+  <div class="heading">
+    <div>
+      <p class="eyebrow">BEM-VINDO</p>
+      <h1>Minhas listas</h1>
+    </div>
+    <button id="newList" class="primary">＋ Nova lista</button>
+  </div>
+
+  <div id="lists" class="list-grid"></div>
+
+  <div class="empty hidden" id="emptyLists">
+    <div class="empty-icon">🛒</div>
+    <h2>Suas compras começam aqui</h2>
+    <p>Crie sua primeira lista e organize tudo o que precisa.</p>
+    <button class="primary" id="emptyNew">Criar minha lista</button>
+  </div>
+</section>
+
 <section id="detailView" class="hidden">
   <button id="backHome" class="back">← Minhas listas</button>
-  <div class="detail-heading"><div><p class="eyebrow">LISTA DE COMPRAS</p><h1 id="listTitle">Minha lista</h1></div><button id="renameList" class="icon-btn" aria-label="Renomear">✎</button></div>
-  <div class="summary"><div><span>Progresso</span><strong id="progressText">0/0 itens</strong></div><div class="bar"><i id="progressBar"></i></div><div class="total-row"><span>Total estimado</span><strong id="totalValue">R$ 0,00</strong></div></div>
+
+  <div class="detail-heading">
+    <div>
+      <p class="eyebrow">LISTA DE COMPRAS</p>
+      <h1 id="listTitle">Minha lista</h1>
+    </div>
+    <button id="renameList" class="icon-btn" aria-label="Renomear">✎</button>
+  </div>
+
+  <div class="summary">
+    <div>
+      <span>Progresso</span>
+      <strong id="progressText">0/0 itens</strong>
+    </div>
+    <div class="bar"><i id="progressBar"></i></div>
+    <div class="total-row">
+      <span>Total estimado</span>
+      <strong id="totalValue">R$ 0,00</strong>
+    </div>
+  </div>
+
   <form id="productForm" class="add-card">
-    <label for="productName">Adicionar produto</label><input id="productName" required maxlength="70" placeholder="Ex.: Arroz, leite, banana">
-    <div class="form-row"><div><label for="productQty">Quantidade</label><input id="productQty" type="number" min="0.01" step="0.01" value="1" required></div><div><label for="productUnit">Unidade</label><select id="productUnit"><option>Unidade</option><option>Pacote</option><option>Quilo</option><option>Grama</option><option>Litro</option><option>Caixa</option><option>Dúzia</option></select></div></div>
-    <div class="form-row"><div><label for="productCategory">Categoria</label><select id="productCategory"><option>Mercearia</option><option>Bebidas</option><option>Hortifruti</option><option>Limpeza</option><option>Higiene</option><option>Carnes</option><option>Padaria</option><option>Outros</option></select></div><div><label for="productPrice">Preço unitário (R$)</label><input id="productPrice" type="number" min="0" step="0.01" placeholder="Opcional"></div></div>
+    <label for="productName">Adicionar produto</label>
+    <input id="productName" required maxlength="70" placeholder="Ex.: Arroz, leite, banana">
+
+    <div class="form-row">
+      <div>
+        <label for="productQty">Quantidade</label>
+        <input id="productQty" type="number" min="0.01" step="0.01" value="1" required>
+      </div>
+      <div>
+        <label for="productUnit">Unidade</label>
+        <select id="productUnit">
+          <option>Unidade</option>
+          <option>Pacote</option>
+          <option>Quilo</option>
+          <option>Grama</option>
+          <option>Litro</option>
+          <option>Caixa</option>
+          <option>Dúzia</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div>
+        <label for="productCategory">Categoria</label>
+        <select id="productCategory">
+          <option>Mercearia</option>
+          <option>Bebidas</option>
+          <option>Hortifruti</option>
+          <option>Limpeza</option>
+          <option>Higiene</option>
+          <option>Carnes</option>
+          <option>Padaria</option>
+          <option>Outros</option>
+        </select>
+      </div>
+      <div>
+        <label for="productPrice">Preço unitário (R$)</label>
+        <input id="productPrice" type="number" min="0" step="0.01" placeholder="Opcional">
+      </div>
+    </div>
+
     <button class="primary full" type="submit">＋ Adicionar produto</button>
   </form>
+
   <div class="filters" id="filters"></div>
   <div id="products" class="products"></div>
-  <div class="detail-actions"><button id="shareList" class="secondary">↗ Compartilhar lista</button><button id="clearChecks" class="secondary">↻ Desmarcar todos</button><button id="deleteList" class="danger">Excluir lista</button></div>
+
+  <div class="detail-actions">
+    <button id="shareList" class="secondary">↗ Compartilhar lista</button>
+    <button id="clearChecks" class="secondary">↻ Desmarcar todos</button>
+    <button id="deleteList" class="danger">Excluir lista</button>
+  </div>
 </section>
+
 </main>
-<nav class="bottom"><button class="active" id="navHome">⌂<small>Início</small></button><button id="navNew">＋<small>Nova lista</small></button><button id="navHistory">◷<small>Histórico</small></button></nav>
+
+<nav class="bottom">
+  <button class="active" id="navHome">⌂<small>Início</small></button>
+  <button id="navNew">＋<small>Nova lista</small></button>
+  <button id="navHistory">◷<small>Histórico</small></button>
+</nav>
+
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="app.js"></script>
-</body></html>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
